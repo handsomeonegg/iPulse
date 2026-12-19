@@ -1,12 +1,13 @@
-iPulse Web App — prototype 0.2
+iPulse PWA — Firebase SMS sign-in update
 
-This is an installable PWA front-end prototype. It is not yet a real multi-user messenger.
-Chats are demo/local and saved in this browser on this device. Friend codes work only for demo users.
-Voice recording, media upload, push notifications, and real audio/video calls are not implemented.
+Upload the CONTENTS of this folder to the root of your existing GitHub Pages repository, replacing files with the same names.
 
-To install on iPhone:
-1. Host these files on an HTTPS website (for example GitHub Pages).
-2. Open the published HTTPS address in Safari (not an in-app browser).
-3. Tap Share -> Add to Home Screen -> Add.
+Firebase setup required:
+1. Firebase Authentication > Sign-in method > Phone: enabled.
+2. Authentication > Settings > Authorized domains: handsomeonegg.github.io
+3. Use a real phone number in international E.164 format, e.g. +31612345678.
+4. Firebase may enforce SMS quotas, regional restrictions, billing, and anti-abuse checks. Do not repeatedly request codes.
 
-A public HTTPS host is required for service worker/PWA installation. The ZIP itself cannot be installed as an iPhone app.
+This update implements Firebase Phone Authentication with reCAPTCHA and a basic display-name profile. It does NOT yet implement cloud-synced chats, friend discovery, message storage, calls, media uploads, or push notifications. The current chat list/messages remain local demo data on each device.
+
+The Firebase web config is a client-side identifier, not a private service-account key. Protect the project with appropriate Firebase security settings before adding Firestore or Storage.
