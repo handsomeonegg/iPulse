@@ -31,7 +31,7 @@
 <header><div class="brand">iPulse<span>●</span></div><button class="round" id="newChat" aria-label="Новый чат">＋</button></header>
 <main>
 <section id="chats" class="page active"><div class="heading"><h1>Сообщения</h1><p>Твои разговоры в одном месте</p></div><label class="search">⌕ <input id="search" placeholder="Поиск чатов"></label><div id="chatList"></div></section>
-<section id="friends" class="page"><div class="heading"><h1>Друзья</h1><p>Будь ближе к своим</p></div><div class="panel"><small>ТВОЙ КОД ДРУЖБЫ</small><div class="code">IP-482-916 <button id="copyCode">Копировать</button></div><p>Поделись кодом с друзьями, чтобы они могли найти тебя.</p></div><div class="panel"><h3>Добавить друга</h3><div class="add"><input id="friendCode" placeholder="Введи код друга"><button id="addFriend">Добавить</button></div><p id="friendStatus" class="hint"></p></div><h2 class="subhead">Твои друзья</h2><div id="friendList"></div></section>
+<section id="friends" class="page"><div class="heading"><h1>Друзья</h1><p>Будь ближе к своим</p></div><div class="panel"><small>ТВОЙ КОД ДРУЖБЫ</small><div class="code"><span id="friendCodeDisplay">Загрузка…</span> <button id="copyCode">Копировать</button></div><p>Поделись кодом с друзьями, чтобы они могли найти тебя.</p></div><div class="panel"><h3>Добавить друга</h3><div class="add"><input id="friendCode" placeholder="Введи код друга"><button id="addFriend">Добавить</button></div><p id="friendStatus" class="hint"></p></div><h2 class="subhead">Твои друзья</h2><div id="friendList"></div></section>
 <section id="calls" class="page"><div class="heading"><h1>Звонки</h1><p>Всегда на связи</p></div><div class="empty"><div>◉</div><h3>Звонков пока нет</h3><p>История звонков появится здесь.</p><small>Звонки пока доступны только как интерфейс.</small></div></section>
 <section id="profile" class="page"><div class="heading"><h1>Профиль</h1><p>Твоё пространство iPulse</p></div><div class="profile panel"><div class="avatar big">A</div><h2>Alex Morgan</h2><p>@alex</p><div class="code">IP-482-916</div></div><div class="panel settings"><div>🔔 <span>Уведомления</span></div><div>🔒 <span>Конфиденциальность</span></div><div>💜 <span>О приложении iPulse</span></div></div><button id="signOut" class="signout">Выйти из аккаунта</button><p class="foot">iPulse · Beta</p></section>
 <section id="thread" class="page"><div class="threadhead"><button id="back">‹</button><div id="threadName">Чат</div><button aria-label="Звонок">⌕</button></div><div id="messages" class="messages"></div><div class="composer"><button id="photo">＋</button><input id="messageInput" placeholder="Сообщение"><button id="stickers">☺</button><button id="send" class="send">↑</button></div><div id="stickerTray" class="stickers hidden"></div></section>
@@ -40,5 +40,6 @@
 <div id="toast" class="toast"></div>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="app.js"></script>
 </body></html>
