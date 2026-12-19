@@ -1,13 +1,11 @@
-iPulse PWA — Firebase SMS sign-in update
+iPulse PWA — email/password authentication update
 
-Upload the CONTENTS of this folder to the root of your existing GitHub Pages repository, replacing files with the same names.
+1. Upload all files inside this folder to the ROOT of your GitHub Pages repository, replacing the previous files.
+2. In Firebase Console > Authentication > Sign-in providers, enable Email/Password and save.
+3. In Authentication > Settings > Authorized domains, make sure handsomeonegg.github.io is present.
+4. Open https://handsomeonegg.github.io/iPulse/ in Safari and refresh. If an old screen remains, close the PWA fully and reopen it; if needed clear Safari website data for the site.
+5. Choose Register, enter a display name, email, and password (at least 6 characters), then create the account.
 
-Firebase setup required:
-1. Firebase Authentication > Sign-in method > Phone: enabled.
-2. Authentication > Settings > Authorized domains: handsomeonegg.github.io
-3. Use a real phone number in international E.164 format, e.g. +31612345678.
-4. Firebase may enforce SMS quotas, regional restrictions, billing, and anti-abuse checks. Do not repeatedly request codes.
+This build uses Firebase Authentication for email/password accounts and password reset. The chat list, friend codes, and messages remain local demo data; they are NOT synchronized between users yet. Do not describe this build as a fully functioning public messenger.
 
-This update implements Firebase Phone Authentication with reCAPTCHA and a basic display-name profile. It does NOT yet implement cloud-synced chats, friend discovery, message storage, calls, media uploads, or push notifications. The current chat list/messages remain local demo data on each device.
-
-The Firebase web config is a client-side identifier, not a private service-account key. Protect the project with appropriate Firebase security settings before adding Firestore or Storage.
+Firebase web config is included in app.js. Web API keys are identifiers, not service-account private keys. Never upload service-account JSON or private keys.

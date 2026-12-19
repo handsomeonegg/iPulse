@@ -14,20 +14,18 @@
     <div class="auth-logo">iPulse<span>●</span></div>
     <p class="auth-kicker">ТВОЁ ОБЩЕНИЕ. ТВОЙ РИТМ.</p>
     <h1 id="authTitle">Добро пожаловать</h1>
-    <p id="authSubtitle" class="auth-subtitle">Войди или зарегистрируйся по номеру телефона.</p>
-    <label class="auth-label" for="phoneInput">Номер телефона</label>
-    <input id="phoneInput" class="auth-input" type="tel" autocomplete="tel" placeholder="+31 6 12345678">
-    <div id="recaptcha-container"></div>
-    <button id="sendCode" class="auth-primary">Получить код по SMS</button>
-    <div id="codeStep" class="hidden">
-      <label class="auth-label" for="codeInput">Код из SMS</label>
-      <input id="codeInput" class="auth-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
-      <label class="auth-label" for="nameInput">Твоё имя</label>
-      <input id="nameInput" class="auth-input" autocomplete="name" maxlength="32" placeholder="Как тебя называть?">
-      <button id="verifyCode" class="auth-primary">Подтвердить и войти</button>
-    </div>
+    <p id="authSubtitle" class="auth-subtitle">Войди или создай аккаунт iPulse по электронной почте.</p>
+    <div class="auth-mode"><button id="loginMode" class="mode-active" type="button">Войти</button><button id="registerMode" type="button">Регистрация</button></div>
+    <div id="nameField" class="hidden"><label class="auth-label" for="nameInput">Твоё имя</label><input id="nameInput" class="auth-input" type="text" autocomplete="name" maxlength="32" placeholder="Как тебя называть?"></div>
+    <label class="auth-label" for="emailInput">Электронная почта</label>
+    <input id="emailInput" class="auth-input" type="email" autocomplete="email" placeholder="name@example.com">
+    <label class="auth-label" for="passwordInput">Пароль</label>
+    <input id="passwordInput" class="auth-input" type="password" autocomplete="current-password" minlength="6" placeholder="Не менее 6 символов">
+    <div id="confirmField" class="hidden"><label class="auth-label" for="confirmInput">Повтори пароль</label><input id="confirmInput" class="auth-input" type="password" autocomplete="new-password" minlength="6" placeholder="Повтори пароль"></div>
+    <button id="authSubmit" class="auth-primary" type="button">Войти</button>
+    <button id="resetPassword" class="auth-link" type="button">Забыли пароль?</button>
     <p id="authStatus" class="auth-status" role="status"></p>
-    <p class="auth-legal">Продолжая, ты соглашаешься получать SMS для подтверждения входа. Возможна тарификация оператором. Номер телефона используется для защиты аккаунта.</p>
+    <p class="auth-legal">Используя iPulse, ты соглашаешься с правилами сервиса. Никому не сообщай свой пароль.</p>
   </div>
 </section>
 <header><div class="brand">iPulse<span>●</span></div><button class="round" id="newChat" aria-label="Новый чат">＋</button></header>

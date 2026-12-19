@@ -8,8 +8,7 @@ const firebaseConfig = {
 };
 
 let auth = null;
-let confirmationResult = null;
-let recaptchaVerifier = null;
+let authMode = "login";
 let currentUser = null;
 try {
   if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
@@ -26,7 +25,7 @@ function save(){localStorage.setItem("ipulse-chats",JSON.stringify(chats))}
 function toast(t){let x=$("#toast");x.textContent=t;x.classList.add("show");setTimeout(()=>x.classList.remove("show"),1800)}
 function authStatus(t){$("#authStatus").textContent=t}
 function showAuth(){ $("#authGate").classList.remove("hidden"); document.querySelector("header").style.display="none"; document.querySelector("main").style.display="none"; document.querySelector(".tabbar").style.display="none"; }
-function showApp(user){ currentUser=user; $("#authGate").classList.add("hidden"); document.querySelector("header").style.display="flex"; document.querySelector("main").style.display="block"; document.querySelector(".tabbar").style.display="flex"; if(user && user.displayName){$("#profile h2").textContent=user.displayName; $("#profile .profile p").textContent=user.phoneNumber||"Аккаунт iPulse"; $("#profile .avatar.big").textContent=(user.displayName.trim()[0]||"i").toUpperCase();} }
+function showApp(user){ currentUser=user; $("#authGate").classList.add("hidden"); document.querySelector("header").style.display="flex"; document.querySelector("main").style.display="block"; document.querySelector(".tabbar").style.display="flex"; if(user){const label=user.displayName||((user.email||"iPulse").split("@")[0]);$("#profile h2").textContent=label; $("#profile .profile p").textContent=user.email||"Аккаунт iPulse"; $("#profile .avatar.big").textContent=(label.trim()[0]||"i").toUpperCase();} }
 function showPage(id){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===id));document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("selected",b.dataset.page===id));$(".tabbar").style.display=id==="thread"?"none":"flex"}
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>showPage(b.dataset.page));
 function renderChats(){let q=$("#search").value.toLowerCase();$("#chatList").innerHTML=chats.filter(c=>c.name.toLowerCase().includes(q)).map(c=>`<div class="chat" data-id="${c.id}"><div class="avatar ${c.online?"online":""}">${c.initial}</div><div class="chatinfo"><div class="chatline"><strong>${c.name}</strong><small>${c.time||""}</small></div><div class="preview">${c.last||"Начни переписку"}</div></div></div>`).join("");document.querySelectorAll(".chat").forEach(el=>el.onclick=()=>openChat(el.dataset.id))}
@@ -47,37 +46,51 @@ $("#photo").onclick=()=>toast("Прикрепление медиа появит�
 $("#newChat").onclick=()=>{showPage("friends");toast("Добавь друга по коду")};
 $("#signOut").onclick=()=>auth?.signOut().catch(e=>toast(e.message));
 
-function makeRecaptcha(){
-  if(recaptchaVerifier){try{recaptchaVerifier.clear()}catch(e){}}
-  recaptchaVerifier = new firebase.auth.RecaptchaVerifier("recaptcha-container", {size:"normal", "expired-callback":()=>authStatus("Проверка истекла. Попробуй ещё раз.")});
-  return recaptchaVerifier.render();
+function setAuthMode(mode){
+  authMode=mode;
+  const registering=mode==="register";
+  $("#authTitle").textContent=registering?"Создать аккаунт":"Добро пожаловать";
+  $("#authSubtitle").textContent=registering?"Зарегистрируйся в iPulse с помощью электронной почты.":"Войди в свой аккаунт iPulse.";
+  $("#nameField").classList.toggle("hidden",!registering);
+  $("#confirmField").classList.toggle("hidden",!registering);
+  $("#resetPassword").classList.toggle("hidden",registering);
+  $("#authSubmit").textContent=registering?"Создать аккаунт":"Войти";
+  $("#loginMode").classList.toggle("mode-active",!registering);
+  $("#registerMode").classList.toggle("mode-active",registering);
+  $("#passwordInput").autocomplete=registering?"new-password":"current-password";
+  authStatus("");
 }
-$("#sendCode").onclick=async()=>{
-  const phone=$("#phoneInput").value.trim();
-  if(!/^\+[1-9]\d{7,14}$/.test(phone)){authStatus("Введи номер в международном формате, например +31612345678.");return;}
+$("#loginMode").onclick=()=>setAuthMode("login");
+$("#registerMode").onclick=()=>setAuthMode("register");
+$("#authSubmit").onclick=async()=>{
+  const email=$("#emailInput").value.trim();
+  const password=$("#passwordInput").value;
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){authStatus("Введи корректный адрес электронной почты.");return;}
+  if(password.length<6){authStatus("Пароль должен содержать минимум 6 символов.");return;}
   if(!auth){authStatus("Firebase не загрузился. Обнови страницу и попробуй снова.");return;}
-  $("#sendCode").disabled=true; authStatus("Подготавливаем проверку безопасности…");
+  const button=$("#authSubmit");button.disabled=true;authStatus(authMode==="register"?"Создаём аккаунт…":"Выполняем вход…");
   try{
-    await makeRecaptcha();
-    confirmationResult=await auth.signInWithPhoneNumber(phone,recaptchaVerifier);
-    $("#codeStep").classList.remove("hidden"); $("#phoneInput").disabled=true; $("#sendCode").classList.add("hidden");
-    $("#authTitle").textContent="Проверь SMS"; $("#authSubtitle").textContent="Мы отправили код на "+phone+"."; authStatus("Код отправлен. Проверь сообщения на телефоне.");
-  }catch(error){console.error(error);authStatus(authError(error));try{if(recaptchaVerifier)recaptchaVerifier.clear()}catch(e){}recaptchaVerifier=null;}
-  finally{$("#sendCode").disabled=false;}
-};
-$("#verifyCode").onclick=async()=>{
-  const code=$("#codeInput").value.trim();
-  if(!confirmationResult){authStatus("Сначала запроси SMS-код.");return;}
-  if(!/^\d{6}$/.test(code)){authStatus("Введи шестизначный код из SMS.");return;}
-  $("#verifyCode").disabled=true;
-  try{
-    const result=await confirmationResult.confirm(code);
-    const name=$("#nameInput").value.trim();
-    if(name && !result.user.displayName) await result.user.updateProfile({displayName:name});
-    showApp(auth.currentUser); toast("Добро пожаловать в iPulse!");
+    if(authMode==="register"){
+      const name=$("#nameInput").value.trim();
+      const confirm=$("#confirmInput").value;
+      if(!name){authStatus("Напиши, как тебя называть.");return;}
+      if(password!==confirm){authStatus("Пароли не совпадают.");return;}
+      const credential=await auth.createUserWithEmailAndPassword(email,password);
+      await credential.user.updateProfile({displayName:name});
+      showApp(auth.currentUser);toast("Аккаунт iPulse создан!");
+    }else{
+      await auth.signInWithEmailAndPassword(email,password);
+      showApp(auth.currentUser);toast("С возвращением!");
+    }
   }catch(error){console.error(error);authStatus(authError(error));}
-  finally{$("#verifyCode").disabled=false;}
+  finally{button.disabled=false;}
 };
-function authError(error){const map={"auth/invalid-phone-number":"Неверный формат номера телефона.","auth/too-many-requests":"Слишком много попыток. Попробуй позже.","auth/quota-exceeded":"Лимит SMS исчерпан. Проверь тариф и лимиты Firebase.","auth/captcha-check-failed":"Проверка reCAPTCHA не прошла. Попробуй ещё раз.","auth/invalid-verification-code":"Неверный SMS-код. Проверь его и попробуй снова.","auth/code-expired":"Срок действия кода истёк. Запроси новый."};return map[error.code]||("Не удалось выполнить вход: "+(error.message||error.code||"неизвестная ошибка"));}
+$("#resetPassword").onclick=async()=>{
+  const email=$("#emailInput").value.trim();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){authStatus("Сначала введи свою электронную почту.");return;}
+  try{await auth.sendPasswordResetEmail(email);authStatus("Если аккаунт с таким адресом существует, письмо для сброса пароля отправлено.");}
+  catch(error){authStatus(authError(error));}
+};
+function authError(error){const map={"auth/invalid-email":"Проверь адрес электронной почты.","auth/user-disabled":"Этот аккаунт отключён.","auth/user-not-found":"Аккаунт не найден. Зарегистрируйся.","auth/wrong-password":"Неверный пароль.","auth/invalid-credential":"Неверная почта или пароль.","auth/email-already-in-use":"Этот адрес уже зарегистрирован. Попробуй войти.","auth/weak-password":"Выбери более надёжный пароль (минимум 6 символов).","auth/too-many-requests":"Слишком много попыток. Попробуй позже.","auth/network-request-failed":"Проблема с интернетом. Проверь подключение."};return map[error.code]||("Не удалось выполнить действие: "+(error.message||error.code||"неизвестная ошибка"));}
 if(auth){auth.onAuthStateChanged(user=>{if(user)showApp(user);else showAuth()});}else{showAuth();authStatus("Не удалось подключиться к Firebase. Проверь интернет и настройки проекта.");}
 renderChats();if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
