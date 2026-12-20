@@ -9,6 +9,8 @@ const firebaseConfig = {
 
 let auth = null, db = null, authMode = "login", currentUser = null;
 let chats = [], currentChat = null, stopChats = null, stopMessages = null;
+let profileCache = {}, profileUnsubs = {}, presenceTimer = null;
+const AVATARS = ["💜","🌙","⭐","🐱","🦋","🐻","🐼","🦊","🐸","🌸","🔥","🎧"];
 try {
   if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
   auth = firebase.auth();
@@ -24,8 +26,8 @@ function showApp(user) {
   currentUser=user; $("#authGate").classList.add("hidden");
   document.querySelector("header").style.display="flex"; document.querySelector("main").style.display="block"; document.querySelector(".tabbar").style.display="flex";
   const label=user.displayName || (user.email||"iPulse").split("@")[0];
-  $("#profile h2").textContent=label; $("#profile .profile p").textContent=user.email||"Аккаунт iPulse";
-  $("#profile .avatar.big").textContent=(label.trim()[0]||"i").toUpperCase();
+  $("#myName").textContent=label; $("#myEmail").textContent=user.email||"Аккаунт iPulse";
+  $("#myAvatar").textContent=(label.trim()[0]||"i").toUpperCase();
 }
 function showPage(id) { document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===id)); document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("selected",b.dataset.page===id)); $(".tabbar").style.display=id==="thread"?"none":"flex"; }
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>showPage(b.dataset.page));
@@ -41,31 +43,47 @@ async function ensureUserProfile(user) {
   $("#copyCode").onclick=()=>navigator.clipboard?.writeText(data.friendCode).then(()=>toast("Код скопирован")).catch(()=>toast("Твой код: "+data.friendCode));
   return data;
 }
-function stopLiveListeners() { if(stopChats) stopChats(); if(stopMessages) stopMessages(); stopChats=null; stopMessages=null; }
+function stopLiveListeners() { if(stopChats) stopChats(); if(stopMessages) stopMessages(); if(window.stopMyProfile){window.stopMyProfile();window.stopMyProfile=null;} stopChats=null; stopMessages=null; Object.values(profileUnsubs).forEach(fn=>fn()); profileUnsubs={}; if(presenceTimer)clearInterval(presenceTimer); presenceTimer=null; }
+function avatarMarkup(name, profile={}, extra="") { const content=profile.avatarEmoji||escapeHTML((name||"?")[0]?.toUpperCase()||"?"); return `<div class="avatar ${extra} ${profile.online?"online":""}">${content}</div>`; }
+function watchFriendProfiles() {
+  const ids=[...new Set(chats.map(otherUid).filter(Boolean))];
+  Object.keys(profileUnsubs).forEach(uid=>{if(!ids.includes(uid)){profileUnsubs[uid]();delete profileUnsubs[uid];delete profileCache[uid];}});
+  ids.forEach(uid=>{if(profileUnsubs[uid])return; profileUnsubs[uid]=db.collection("users").doc(uid).onSnapshot(doc=>{profileCache[uid]=doc.exists?doc.data():{};renderChats();renderFriends();if(currentChat&&otherUid(currentChat)===uid)renderThreadStatus(uid);},err=>console.warn("Profile status",err));});
+}
+function setPresence(online) { if(!currentUser||!db)return db; return db.collection("users").doc(currentUser.uid).update({online,lastSeen:firebase.firestore.FieldValue.serverTimestamp()}).catch(err=>console.warn("Presence update",err)); }
+function renderThreadStatus(uid) { const p=profileCache[uid]||{}; $("#threadStatus").textContent=p.online?"● В сети":p.lastSeen?.toDate?"Был(а) недавно":"iPulse"; $("#threadStatus").classList.toggle("is-online",!!p.online); }
+function setupAvatarPicker(data) {
+  $("#myAvatar").textContent=data.avatarEmoji||((currentUser.displayName||currentUser.email.split("@")[0])[0]||"i").toUpperCase();
+  if(window.stopMyProfile)window.stopMyProfile();
+  window.stopMyProfile=db.collection("users").doc(currentUser.uid).onSnapshot(doc=>{if(!doc.exists)return;const d=doc.data();$("#myAvatar").textContent=d.avatarEmoji||((currentUser.displayName||currentUser.email.split("@")[0])[0]||"i").toUpperCase();$("#avatarPicker").querySelectorAll("button").forEach(b=>b.classList.toggle("chosen",b.dataset.emoji===d.avatarEmoji));$("#profileStatus").textContent=d.online?"● В сети":"○ Не в сети";});
+  $("#avatarPicker").innerHTML=AVATARS.map(e=>`<button type="button" class="avatar-choice ${data.avatarEmoji===e?"chosen":""}" data-emoji="${e}">${e}</button>`).join("");
+  $("#avatarPicker").querySelectorAll("button").forEach(b=>b.onclick=async()=>{try{await db.collection("users").doc(currentUser.uid).update({avatarEmoji:b.dataset.emoji});toast("Аватар обновлён");}catch(e){console.error(e);toast("Не удалось сохранить аватар. Проверь правила Firestore.");}});
+}
 function startChats() {
   stopLiveListeners();
   stopChats=db.collection("chats").where("participants","array-contains",currentUser.uid).onSnapshot(snapshot=>{
     chats=snapshot.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.updatedAt?.toMillis?.()||0)-(a.updatedAt?.toMillis?.()||0));
-    renderChats(); renderFriends();
+    watchFriendProfiles(); renderChats(); renderFriends();
     if(currentChat && !snapshot.docs.some(d=>d.id===currentChat.id)) { currentChat=null; showPage("chats"); }
   },err=>{console.error(err);toast("Не удалось загрузить чаты. Проверь правила Firestore.");});
 }
 function renderChats() {
   const q=$("#search").value.toLowerCase();
   $("#chatList").innerHTML=chats.filter(c=>(c.memberNames?.[otherUid(c)]||"Друг").toLowerCase().includes(q)).map(c=>{
-    const uid=otherUid(c), name=c.memberNames?.[uid]||"Пользователь iPulse", initial=name[0]?.toUpperCase()||"?";
-    return `<div class="chat" data-id="${c.id}"><div class="avatar">${escapeHTML(initial)}</div><div class="chatinfo"><div class="chatline"><strong>${escapeHTML(name)}</strong><small> </small></div><div class="preview">${escapeHTML(c.lastMessage||"Начни переписку")}</div></div></div>`;
+    const uid=otherUid(c), name=c.memberNames?.[uid]||"Пользователь iPulse", profile=profileCache[uid]||{};
+    const status=profile.online?"В сети":profile.lastSeen?.toDate?"Не в сети":"iPulse";
+    return `<div class="chat" data-id="${c.id}">${avatarMarkup(name,profile)}<div class="chatinfo"><div class="chatline"><strong>${escapeHTML(name)}</strong><small class="${profile.online?"is-online":""}">${status}</small></div><div class="preview">${escapeHTML(c.lastMessage||"Начни переписку")}</div></div></div>`;
   }).join("") || '<div class="empty"><div>♡</div><h3>Пока нет чатов</h3><p>Добавь друга по его коду iPulse.</p></div>';
   document.querySelectorAll(".chat[data-id]").forEach(el=>el.onclick=()=>openChat(el.dataset.id));
 }
 function otherUid(chat) { return (chat.participants||[]).find(uid=>uid!==currentUser.uid)||""; }
 function renderFriends() {
   const unique=new Map(); chats.forEach(c=>{const uid=otherUid(c); if(uid) unique.set(uid,c.memberNames?.[uid]||"Пользователь iPulse");});
-  $("#friendList").innerHTML=[...unique.entries()].map(([uid,name])=>`<div class="friend"><div class="avatar">${escapeHTML(name[0]?.toUpperCase()||"?")}</div><div><strong>${escapeHTML(name)}</strong><small>В iPulse</small></div></div>`).join("") || '<p class="hint">Друзей пока нет.</p>';
+  $("#friendList").innerHTML=[...unique.entries()].map(([uid,name])=>{const p=profileCache[uid]||{};return `<div class="friend">${avatarMarkup(name,p)}<div><strong>${escapeHTML(name)}</strong><small class="${p.online?"is-online":""}">${p.online?"В сети":"Не в сети"}</small></div></div>`;}).join("") || '<p class="hint">Друзей пока нет.</p>';
 }
 function openChat(id) {
   const chat=chats.find(c=>c.id===id); if(!chat)return; currentChat=chat;
-  const uid=otherUid(chat); $("#threadName").textContent=chat.memberNames?.[uid]||"Пользователь iPulse";
+  const uid=otherUid(chat); $("#threadName").textContent=chat.memberNames?.[uid]||"Пользователь iPulse"; renderThreadStatus(uid);
   if(stopMessages) stopMessages();
   stopMessages=db.collection("chats").doc(id).collection("messages").orderBy("createdAt").onSnapshot(snapshot=>{
     $("#messages").innerHTML=snapshot.docs.map(d=>{const m=d.data();return `<div class="bubble ${m.senderUid===currentUser.uid?"out":""}">${escapeHTML(m.text)}</div>`;}).join("");
@@ -112,7 +130,8 @@ $("#stickerTray").innerHTML=["💜","✨","🥹","😂","🫶","🔥","🐱","�
 $("#stickerTray").querySelectorAll("button").forEach(b=>b.onclick=()=>{send(b.textContent);$("#stickerTray").classList.add("hidden");});
 $("#photo").onclick=()=>toast("Отправка фото появится в следующем обновлении");
 $("#newChat").onclick=()=>{showPage("friends");toast("Добавь друга по коду");};
-$("#signOut").onclick=()=>auth?.signOut().catch(e=>toast(e.message));
+$("#signOut").onclick=async()=>{await setPresence(false);auth?.signOut().catch(e=>toast(e.message));};
+window.addEventListener("beforeunload",()=>{if(currentUser&&db)db.collection("users").doc(currentUser.uid).update({online:false,lastSeen:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});});
 
 function setAuthMode(mode){
   authMode=mode; const registering=mode==="register";
@@ -142,5 +161,5 @@ $("#authSubmit").onclick=async()=>{
 };
 $("#resetPassword").onclick=async()=>{const email=$("#emailInput").value.trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){authStatus("Сначала введи свою электронную почту.");return;}try{await auth.sendPasswordResetEmail(email);authStatus("Если аккаунт существует, письмо для сброса пароля отправлено.");}catch(error){authStatus(authError(error));}};
 function authError(error){const map={"auth/invalid-email":"Проверь адрес электронной почты.","auth/user-disabled":"Этот аккаунт отключён.","auth/user-not-found":"Аккаунт не найден. Зарегистрируйся.","auth/wrong-password":"Неверный пароль.","auth/invalid-credential":"Неверная почта или пароль.","auth/email-already-in-use":"Этот адрес уже зарегистрирован. Попробуй войти.","auth/weak-password":"Выбери более надёжный пароль (минимум 6 символов).","auth/too-many-requests":"Слишком много попыток. Попробуй позже.","auth/network-request-failed":"Проблема с интернетом. Проверь подключение."};return map[error.code]||("Не удалось выполнить действие: "+(error.message||error.code||"неизвестная ошибка"));}
-if(auth&&db){auth.onAuthStateChanged(async user=>{if(user){showApp(user);try{await ensureUserProfile(user);startChats();}catch(error){console.error(error);toast("Не удалось подготовить профиль. Проверь правила Firestore.");}}else{stopLiveListeners();chats=[];currentChat=null;showAuth();}});}else{showAuth();authStatus("Не удалось подключиться к Firebase.");}
+if(auth&&db){auth.onAuthStateChanged(async user=>{if(user){showApp(user);try{const data=await ensureUserProfile(user);setupAvatarPicker(data);await setPresence(true);presenceTimer=setInterval(()=>setPresence(true),60000);startChats();}catch(error){console.error(error);toast("Не удалось подготовить профиль. Проверь правила Firestore.");}}else{stopLiveListeners();chats=[];currentChat=null;profileCache={};showAuth();}});}else{showAuth();authStatus("Не удалось подключиться к Firebase.");}
 if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
