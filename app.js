@@ -87,7 +87,7 @@ $("#messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventD
 $("#search").oninput=renderChats;
 $("#addFriend").onclick=async()=>{
   const code=$("#friendCode").value.trim().toUpperCase();
-  if(!/^IP-\d{3}-\d{3}$/.test(code)){ $("#friendStatus").textContent="Введи код в формате IP-123-456."; return; }
+  if(!/^(?:IP-[A-Z0-9]{6}|IP-\d{3}-\d{3})$/.test(code)){ $("#friendStatus").textContent="Проверь код. Формат: IP-XXXXXX."; return; }
   $("#addFriend").disabled=true; $("#friendStatus").textContent="Ищем пользователя…";
   try {
     const found=await db.collection("users").where("friendCode","==",code).limit(1).get();
